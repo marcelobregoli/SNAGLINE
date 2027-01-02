@@ -14,6 +14,7 @@ first-match-wins, a policy that reads as safe silently stops being safe.
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -1436,6 +1437,13 @@ def test_policy_from_file_accepts_pathlike_json_and_toml(tmp_path) -> None:
         'default_decision = "allow"\n\n[[rules]]\ntype = "deny_tools"\ntools = ["Bash"]\n',
         encoding="utf-8",
     )
-    toml_policy = policy_from_file(toml_path)
-    assert not toml_policy.decide(ToolRequest("Bash", action="execute")).allowed
-    assert toml_policy.decide(ToolRequest("Read", action="read")).allowed
+    if sys.version_info < (3, 11):
+        # tomllib is part of the standard library from Python 3.11. The core
+        # package deliberately has no runtime dependencies, so Python 3.10
+        # supports JSON policies and reports a clear error for TOML policies.
+        with pytest.raises(PolicyError, match="Python 3.11"):
+            policy_from_file(toml_path)
+    else:
+        toml_policy = policy_from_file(toml_path)
+        assert not toml_policy.decide(ToolRequest("Bash", action="execute")).allowed
+        assert toml_policy.decide(ToolRequest("Read", action="read")).allowed
